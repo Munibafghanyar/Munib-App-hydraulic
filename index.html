@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Munib</title>
+<style>
+:root{--bg:#eef2f6;--card:#fff;--fg:#12263a;--soft:#55697d;--line:#cdd8e3;--navy:#0d2c4a;--accent:#0f6fb8;--gold:#f2b134;--good:#187a46;--bad:#b83227;--v:#0f6fb8;--m:#c2571a;--d:#6b46b5}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:3}
+header b{font-size:1.35rem;letter-spacing:.04em}header span{color:var(--gold);font-size:.8rem;margin-left:8px}
+nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:3}
+nav a{flex:1;text-align:center;padding:15px 2px;color:var(--soft);text-decoration:none;font-weight:600;font-size:.85rem}
+nav a.on{color:var(--accent);box-shadow:inset 0 3px var(--accent)}
+main{max-width:720px;margin:auto;padding:12px 12px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;min-width:0}
+h2{font-size:1.05rem;margin:0 0 8px}h3{font-size:.95rem;margin:12px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;align-items:end}
+label{display:flex;flex-direction:column;font-size:.78rem;color:var(--soft);gap:3px;min-width:0}
+input,select{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg)}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:8px;padding:10px 12px;background:#fff;color:var(--accent);text-decoration:none;display:inline-block;cursor:pointer}
+button.main{background:var(--accent);color:#fff;width:100%;margin-bottom:12px;padding:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.item{border-top:1px solid var(--line);padding:8px 0}.item .x{color:var(--bad);border-color:var(--bad);padding:8px 12px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.err{color:var(--bad);font-weight:600;margin-bottom:12px}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}svg text{font:11px system-ui,sans-serif;fill:var(--fg)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+#read{font-weight:600;text-align:center;min-height:1.5em}
+p.small{font-size:.8rem;color:var(--soft)}
+</style></head><body>
+<header><b>Munib</b><span>Civil &amp; Bridge Engineering</span></header>
+<main>
+<section id="p-beam">
+ <div class="card"><h2>Beam</h2><div class="grid">
+  <label>Length L (m)<input id="L" type="number" step="any"></label>
+  <label>E (GPa)<input id="E" type="number" step="any"></label>
+  <label>I (cm⁴)<input id="I" type="number" step="any"></label>
+  <label>Deflection limit L /<input id="lim" type="number" step="any"></label></div>
+  <label style="margin-top:8px">Load an example<select id="ex"><option value="">Choose…</option><option value="simple">Simply supported</option><option value="canti">Cantilever</option><option value="over">Overhanging</option><option value="cont">Two-span continuous</option><option value="fixed">Fixed at both ends</option></select></label></div>
+ <div class="card"><h2>Supports</h2><div id="sups"></div><div class="row"><button id="addS">+ Support</button></div></div>
+ <div class="card"><h2>Loads</h2><p class="small">Downward forces and clockwise moments are positive.</p><div id="loads"></div>
+  <div class="row"><button data-add="point">+ Point load</button><button data-add="udl">+ Distributed load</button><button data-add="moment">+ Moment</button></div></div>
+ <button class="main" id="solve">Draw diagrams</button><div class="err" id="bErr" role="alert"></div><div id="bOut"></div>
+</section>
+<section id="p-bridge" hidden>
+ <form id="bf"></form>
+ <div class="row" style="margin:0 0 12px"><button id="suggest">Suggest number of spans</button><button id="reset">Reset to example values</button></div>
+ <button class="main" id="design">Run hydraulic design</button><div class="err" id="hErr" role="alert"></div><div id="hOut"></div>
+</section>
+<section id="p-more" hidden>
+ <div class="card"><h2>More information</h2><div class="row"><a class="btn" href="#est">1. Estimation</a><a class="btn" href="#help">2. Formulas and limits</a></div></div>
+</section>
+<section id="p-est" hidden>
+ <div class="card"><h2>Estimation</h2><div class="grid">
+  <label>Work item<select id="eType"><option value="concrete">Concrete</option><option value="steel">Reinforcement steel</option><option value="excavation">Excavation</option><option value="brick">Brickwork</option><option value="plaster">Plaster</option><option value="other">Other item</option></select></label>
+  <label>Description<input id="eName" maxlength="60"></label></div><div class="grid" id="eFields" style="margin-top:8px"></div></div>
+ <button class="main" id="eAdd">Calculate and add to list</button><div class="err" id="eErr" role="alert"></div>
+ <div class="card"><h2>Bill of quantities</h2><div id="boq"></div><div class="grid" style="margin-top:8px">
+  <label>Contingency %<input id="cont" type="number" step="any" value="5"></label><label>Currency<input id="cur" value="AFN" maxlength="8"></label></div>
+  <h3 id="total"></h3><div class="row"><button id="eShare">Share estimate</button></div></div>
+</section>
+<section id="p-help" hidden>
+ <div class="card"><h2>Beam analysis</h2><p>Direct stiffness method for a straight, linear elastic beam with constant E and I. Self-weight is not added automatically, so enter it as a distributed load. Internal hinges, support settlement and shear deformation are not included.</p><p>Sagging moment is positive. Upward deflection is positive.</p></div>
+ <div class="card"><h2>Bridge hydraulics</h2><table>
+  <tr><td>Manning discharge Q = A·R^⅔·√S / n</td></tr><tr><td>Dickens Q = C·M^¾, Ryves Q = C·M^⅔ (M in km²)</td></tr><tr><td>Rational Q = 0.278·C·i·A (i in mm/h, A in km²). Use for small catchments only.</td></tr>
+  <tr><td>Lacey regime width W = C√Q, normally C = 4.8 (IRC:5)</td></tr><tr><td>Molesworth afflux h = (V²/17.88 + 0.01524)·[(A/a)² − 1]</td></tr>
+  <tr><td>Vertical clearance by discharge, approach freeboard 1.75 m (IRC:5), bearings 0.5 m above flood level with afflux</td></tr>
+  <tr><td>Scour d = 1.34·(Db²/Ksf)^⅓, Ksf = 1.76√dm. Pier 2.0d, abutment 1.27d or 2.0d below HFL. Discharge increased 10–30% by catchment. Open foundation in soil at least 2 m below scour level (IRC:78)</td></tr>
+  <tr><td>Local pier scour check: HEC-18 (CSU) equation, K3 = 1.1</td></tr><tr><td>Water current pressure 52·K·U² kg/m², U² = 2V² at surface (IRC:6)</td></tr><tr><td>Stone size: HEC-23 at piers, Isbash (C = 0.86) at banks, stone specific gravity 2.65</td></tr></table></div>
+ <div class="card"><h2>Important</h2><p>Munib gives preliminary results. It does not cover flood frequency studies, backwater modelling, rock or boulder bed scour, bearing capacity, or structural design. A qualified engineer must check results against the current codes before construction.</p></div>
+ <div class="card"><h2>Estimation assumptions</h2><p>Dry volume factor 1.54 for concrete and 1.33 for mortar. Cement 1440 kg/m³. Brick size with joint 200×100×100 mm. Steel weight d²/162.2 kg/m. Wastage is not included.</p></div>
+</section>
+</main>
+<nav><a href="#beam">Beam diagrams</a><a href="#bridge">Bridge hydraulics</a><a href="#more">More information</a></nav>
+<script>/* ===== Calculation engine (SI units: kN, m) ===== */
+const G = 9.81;
+const snap = x => Math.round(x * 1000) / 1000;
+
+/* Euler-Bernoulli beam, direct stiffness method. Loads positive downward, moments positive clockwise. */
+function solveBeam({ L, E, I, supports, loads }) {
+  if (!(L > 0)) throw Error('Beam length must be greater than zero.');
+  if (!(E > 0 && I > 0)) throw Error('E and I must be greater than zero.');
+  L = snap(L);
+  const inside = x => x >= 0 && x <= L;
+  supports = supports.map(s => ({ ...s, x: snap(s.x) }));
+  loads = loads.map(l => l.type === 'udl' ? { ...l, a: snap(l.a), b: snap(l.b) } : { ...l, x: snap(l.x) });
+  if (supports.some(s => !inside(s.x))) throw Error('Every support must be between 0 and the beam length.');
+  for (const l of loads) {
+    if (l.type === 'udl') { if (!(inside(l.a) && inside(l.b) && l.b > l.a)) throw Error('A distributed load needs 0 ≤ start < end ≤ beam length.'); }
+    else if (!inside(l.x)) throw Error('Every load must be between 0 and the beam length.');
+  }
+  if (new Set(supports.map(s => s.x)).size !== supports.length) throw Error('Two supports are at the same position.');
+  if (!supports.some(s => s.type === 'fixed') && supports.length < 2)
+    throw Error('The beam is unstable. Add one fixed support or at least two supports.');
+  const key = [0, L, ...supports.map(s => s.x)];
+  loads.forEach(l => l.type === 'udl' ? key.push(l.a, l.b) : key.push(l.x));
+  const nodes = [...new Set(key)];
+  for (let i = 1; i < 120; i++) { const x = snap(L * i / 120); if (nodes.every(k => Math.abs(k - x) > L / 400)) nodes.push(x); }
+  nodes.sort((a, b) => a - b);
+  const n = nodes.length * 2, K = Array.from({ length: n }, () => new Float64Array(n)), F = new Float64Array(n);
+  const idx = x => nodes.indexOf(x);
+  for (let e = 0; e < nodes.length - 1; e++) {
+    const h = nodes[e + 1] - nodes[e], h2 = h * h, h3 = h2 * h;
+    const k = [[12/h3, 6/h2, -12/h3, 6/h2], [6/h2, 4/h, -6/h2, 2/h], [-12/h3, -6/h2, 12/h3, -6/h2], [6/h2, 2/h, -6/h2, 4/h]];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) K[2*e+i][2*e+j] += k[i][j];
+    for (const l of loads) {
+      if (l.type !== 'udl' || nodes[e] < l.a || nodes[e+1] > l.b) continue;
+      for (const [g, wt] of [[-Math.sqrt(0.6), 5/9], [0, 8/9], [Math.sqrt(0.6), 5/9]]) {
+        const t = (g + 1) / 2, x = nodes[e] + t * h, w = l.w1 + (l.w2 - l.w1) * (x - l.a) / (l.b - l.a);
+        const N = [1-3*t*t+2*t*t*t, h*(t-2*t*t+t*t*t), 3*t*t-2*t*t*t, h*(t*t*t-t*t)];
+        for (let i = 0; i < 4; i++) F[2*e+i] -= w * N[i] * wt * h / 2;
+      }
+    }
+  }
+  for (const l of loads) {
+    if (l.type === 'point') F[2*idx(l.x)] -= l.P;
+    if (l.type === 'moment') F[2*idx(l.x)+1] -= l.M;
+  }
+  const fixed = new Set();
+  supports.forEach(s => { const i = idx(s.x); fixed.add(2*i); if (s.type === 'fixed') fixed.add(2*i+1); });
+  const free = [...Array(n).keys()].filter(i => !fixed.has(i));
+  const A = free.map(i => Float64Array.from([...free.map(j => K[i][j]), F[i]])), m = free.length;
+  for (let c = 0; c < m; c++) {
+    let p = c; for (let r = c+1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    if (Math.abs(A[c][c]) < 1e-12) throw Error('The beam is unstable. Check the supports.');
+    for (let r = c+1; r < m; r++) { const f = A[r][c] / A[c][c]; if (f) for (let j = c; j <= m; j++) A[r][j] -= f * A[c][j]; }
+  }
+  const u = new Float64Array(n);
+  for (let r = m-1; r >= 0; r--) { let s = A[r][m]; for (let j = r+1; j < m; j++) s -= A[r][j] * u[free[j]]; u[free[r]] = s / A[r][r]; }
+  const dot = i => K[i].reduce((s, v, j) => s + v * u[j], 0) - F[i];
+  const reactions = supports.map(s => { const i = idx(s.x); return { x: s.x, type: s.type, R: dot(2*i), M: s.type === 'fixed' ? dot(2*i+1) : 0 }; });
+  /* Shear and moment from statics. side: -1 just left of x, +1 just right of x. */
+  function internal(x, side) {
+    const passed = p => p < x || (p === x && side > 0);
+    let V = 0, M = 0;
+    for (const r of reactions) if (passed(r.x)) { V += r.R; M += r.R * (x - r.x) - r.M; }
+    for (const l of loads) {
+      if (l.type === 'point' && passed(l.x)) { V -= l.P; M -= l.P * (x - l.x); }
+      if (l.type === 'moment' && passed(l.x)) M += l.M;
+      if (l.type === 'udl' && x > l.a) {
+        const c = Math.min(x, l.b) - l.a, d = x - l.a, k = (l.w2 - l.w1) / (l.b - l.a);
+        V -= l.w1*c + k*c*c/2; M -= l.w1*(d*c - c*c/2) + k*(d*c*c/2 - c*c*c/3);
+      }
+    }
+    return { V, M };
+  }
+  const EI = E * 1e6 * I * 1e-8; /* GPa and cm^4 to kN·m² */
+  function deflection(x) {
+    let e = 0; while (e < nodes.length - 2 && x > nodes[e+1]) e++;
+    const h = nodes[e+1] - nodes[e], t = (x - nodes[e]) / h;
+    return ((1-3*t*t+2*t*t*t)*u[2*e] + h*(t-2*t*t+t*t*t)*u[2*e+1] + (3*t*t-2*t*t*t)*u[2*e+2] + h*(t*t*t-t*t)*u[2*e+3]) / EI * 1000;
+  }
+  const pts = [], add = (x, side) => { const r = internal(x, side), z = v => Math.abs(v) < 1e-7 ? 0 : v; pts.push({ x, V: z(r.V), M: z(r.M), d: z(deflection(x)) }); };
+  for (let e = 0; e < nodes.length; e++) {
+    const a = nodes[e];
+    if (e > 0) add(a, -1); else add(a, 1);
+    if (e > 0 && e < nodes.length - 1) add(a, 1);
+    if (e < nodes.length - 1) {
+      const b = nodes[e+1], xs = [1,2,3].map(i => a + (b-a)*i/4);
+      let lo = a, hi = b; const va = internal(a, 1).V, vb = internal(b, -1).V;
+      if (va * vb < 0) { for (let i = 0; i < 50; i++) { const mid = (lo+hi)/2; if (internal(mid, 1).V * va > 0) lo = mid; else hi = mid; } xs.push(lo); }
+      xs.sort((p, q) => p - q).forEach(x => add(x, 1));
+    }
+  }
+  const ext = k => ({ max: pts.reduce((a, p) => p[k] > a[k] ? p : a), min: pts.reduce((a, p) => p[k] < a[k] ? p : a) });
+  return { L, supports, loads, reactions, pts, V: ext('V'), M: ext('M'), d: ext('d') };
+}
+
+/* ===== Bridge hydraulics ===== */
+const clearanceFor = Q => (Q <= 0.3 ? 150 : Q <= 3 ? 450 : Q <= 30 ? 600 : Q <= 300 ? 900 : Q <= 3000 ? 1200 : 1500) / 1000;
+const increaseFor = A => A <= 3000 ? 30 : A <= 10000 ? 30 - (A-3000)/700 : A <= 40000 ? 20 - (A-10000)/3000 : 10;
+const trapezoid = (b, z, y) => ({ A: (b + z*y)*y, P: b + 2*y*Math.sqrt(1+z*z), T: b + 2*z*y });
+function manning(b, z, y, n, S) { const s = trapezoid(b, z, y), R = s.A / s.P; return s.A * Math.pow(R, 2/3) * Math.sqrt(S) / n; }
+
+function designBridge(p) {
+  const need = { bed: p.B, 'Manning n': p.n, slope: p.S, 'catchment area': p.CA, 'clear span': p.span, 'number of spans': p.N, 'pier width': p.pw, 'pier length': p.pl, 'bed material size': p.dm, 'Lacey C': p.C, 'permissible velocity': p.Vp };
+  for (const [k, v] of Object.entries(need)) if (!(v > 0)) throw Error('Enter a value greater than zero for ' + k + '.');
+  if (!(p.hfl > p.bedLevel)) throw Error('HFL must be higher than the bed level.');
+  if (!Number.isInteger(p.N)) throw Error('Number of spans must be a whole number.');
+  if (p.z < 0 || p.deck < 0 || p.skew < 0 || p.skew > 45) throw Error('Check side slope, deck depth and flow angle (0 to 45°).');
+  const y = p.hfl - p.bedLevel, sec = trapezoid(p.B, p.z, y), Qm = manning(p.B, p.z, y, p.n, p.S);
+  const methods = { manning: Qm, dickens: p.CD * Math.pow(p.CA, 0.75), ryves: p.CR * Math.pow(p.CA, 2/3), rational: 0.278 * p.Cr * p.i * p.CA, user: p.Qu };
+  const Q = p.method === 'max' ? Math.max(...Object.values(methods).filter(v => v > 0)) : methods[p.method];
+  if (!(Q > 0)) throw Error('The selected discharge method gives no flow. Fill in its inputs.');
+  const V = Q / sec.A, froude = V / Math.sqrt(G * sec.A / sec.T);
+  const W = p.C * Math.sqrt(Q), Lw = p.N * p.span, overall = Lw + (p.N - 1) * p.pw;
+  const a = Math.min(Lw * y, sec.A - (p.N - 1) * p.pw * y);
+  if (!(a > 0)) throw Error('The piers block the whole river section. Check the bed width, spans and pier width.');
+  const Vb = Q / a;
+  const afflux = (V*V/17.88 + 0.01524) * (Math.pow(sec.A / a, 2) - 1);
+  const clearance = clearanceFor(Q), afl = p.hfl + afflux;
+  const soffit = afl + clearance, bearing = afl + 0.5, deckLevel = soffit + p.deck, approach = afl + 1.75;
+  const inc = increaseFor(p.CA), Qf = Q * (1 + inc/100), Db = Qf / Lw, Ksf = 1.76 * Math.sqrt(p.dm);
+  const dsm = 1.34 * Math.pow(Db*Db / Ksf, 1/3);
+  const pierScour = Math.min(p.hfl - 2.0*dsm, p.bedLevel);
+  const abutScour = Math.min(p.hfl - (p.abut === 'retained' ? 1.27 : 2.0)*dsm, p.bedLevel);
+  const pierFound = pierScour - 2.0, abutFound = abutScour - 2.0;
+  const shape = { round: [1.0, 0.66, 1.5], square: [1.1, 1.5, 1.7], sharp: [0.9, 0.7, 1.5] }[p.shape];
+  const th = p.skew * Math.PI / 180;
+  const K1 = p.skew > 5 ? 1 : shape[0], K2 = Math.pow(Math.cos(th) + p.pl/p.pw * Math.sin(th), 0.65);
+  const Fr = Vb / Math.sqrt(G * y);
+  let ys = 2.0 * K1 * K2 * 1.1 * Math.pow(p.pw / y, 0.65) * Math.pow(Fr, 0.43) * y;
+  if (p.skew <= 5 && p.shape === 'round') ys = Math.min(ys, (Fr <= 0.8 ? 2.4 : 3.0) * p.pw);
+  const pressure = 0.51 * shape[1] * 2 * Vb * Vb, force = pressure * p.pw * y / 2;
+  const riprap = 0.692 * Math.pow(shape[2] * Vb, 2) / (1.65 * 2 * G);
+  const bankRock = Vb*Vb / (2 * G * 0.86 * 0.86 * 1.65);
+  const checks = [
+    [Lw >= W, `Waterway ${Lw.toFixed(2)} m vs Lacey regime width ${W.toFixed(2)} m` + (Lw >= W ? '' : '. Add spans, or justify a narrower waterway for a defined channel')],
+    [Vb <= p.Vp, `Velocity at bridge ${Vb.toFixed(2)} m/s vs permissible ${p.Vp.toFixed(2)} m/s`],
+    [afflux <= p.affluxMax, `Afflux ${afflux.toFixed(3)} m vs allowed ${p.affluxMax.toFixed(2)} m`],
+    [froude < 1, `Froude number ${froude.toFixed(2)} (below 1 is subcritical flow)`],
+    [p.dm <= 2, `Bed material ${p.dm} mm (Lacey scour formula is for sand and silt up to about 2 mm)`],
+    [p.span > y * 0.5, `Clear span ${p.span} m compared with flow depth ${y.toFixed(2)} m (check for debris blockage)`]
+  ];
+  return { y, sec, Qm, methods, Q, V, froude, W, Lw, overall, a, Vb, afflux, afl, clearance, soffit, bearing, deckLevel, approach, inc, Qf, Db, Ksf, dsm, pierScour, abutScour, pierFound, abutFound, ys, Fr, pressure, force, riprap, bankRock, checks };
+}
+
+/* ===== Estimation ===== */
+function estimate(type, v) {
+  const q = v.nos || 1, pos = (...k) => { if (k.some(n => !(v[n] > 0))) throw Error('Fill in all sizes with values greater than zero.'); };
+  if (type === 'concrete') { pos('len','wid','thk','c','s','a');
+    const vol = v.len*v.wid*v.thk*q, dry = vol*1.54, sum = v.c+v.s+v.a;
+    return { qty: vol, unit: 'm³', notes: [`Cement: ${(dry*v.c/sum*1440/50).toFixed(1)} bags (50 kg)`, `Sand: ${(dry*v.s/sum).toFixed(3)} m³`, `Aggregate: ${(dry*v.a/sum).toFixed(3)} m³`] }; }
+  if (type === 'steel') { pos('dia','len'); const kg = v.dia*v.dia/162.2*v.len*q; return { qty: kg, unit: 'kg', notes: [`Unit weight: ${(v.dia*v.dia/162.2).toFixed(3)} kg/m`] }; }
+  if (type === 'excavation') { pos('len','wid','thk'); return { qty: v.len*v.wid*v.thk*q, unit: 'm³', notes: [] }; }
+  if (type === 'brick') { pos('len','wid','thk','c','s');
+    const vol = v.len*v.wid*v.thk*q, mortarDry = vol*(1 - 500*0.19*0.09*0.09)*1.33, sum = v.c+v.s;
+    return { qty: vol, unit: 'm³', notes: [`Bricks (190×90×90 mm): ${Math.ceil(vol*500)}`, `Cement: ${(mortarDry*v.c/sum*1440/50).toFixed(1)} bags`, `Sand: ${(mortarDry*v.s/sum).toFixed(3)} m³`] }; }
+  if (type === 'plaster') { pos('len','wid','thk','c','s');
+    const area = v.len*v.wid*q, dry = area*v.thk/1000*1.33, sum = v.c+v.s;
+    return { qty: area, unit: 'm²', notes: [`Cement: ${(dry*v.c/sum*1440/50).toFixed(1)} bags`, `Sand: ${(dry*v.s/sum).toFixed(3)} m³`] }; }
+  pos('len'); return { qty: v.len*q, unit: 'unit', notes: [] };
+}
+if (typeof module !== 'undefined') module.exports = { solveBeam, designBridge, estimate, clearanceFor, increaseFor };
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = v => v === '' || v == null ? NaN : Number(v);
+const fmt = (v, d = 2) => (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+function share(text, btn) {
+  if (window.AndroidApp) return AndroidApp.share(text);
+  navigator.clipboard?.writeText(text).then(() => btn.textContent = 'Copied').catch(() => {});
+}
+function route() {
+  const h = location.hash.slice(1), page = ['beam','bridge','more','est','help'].includes(h) ? h : 'beam';
+  document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== 'p-' + page);
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash.slice(1) === (page === 'est' || page === 'help' ? 'more' : page)));
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+/* ----- Beam page ----- */
+const S = (x, type) => ({ x, type }), P = (x, P) => ({ type: 'point', x, P }), U = (a, b, w1, w2 = w1) => ({ type: 'udl', a, b, w1, w2 });
+const examples = {
+  simple: { L: 8, supports: [S(0,'pin'), S(8,'pin')], loads: [U(0,8,10), P(3,40)] },
+  canti: { L: 4, supports: [S(0,'fixed')], loads: [P(4,20), U(0,4,5)] },
+  over: { L: 10, supports: [S(0,'pin'), S(8,'pin')], loads: [U(0,10,12), P(10,15)] },
+  cont: { L: 12, supports: [S(0,'pin'), S(6,'pin'), S(12,'pin')], loads: [U(0,12,20)] },
+  fixed: { L: 6, supports: [S(0,'fixed'), S(6,'fixed')], loads: [P(3,50)] }
+};
+let beam = load('beam', null) || { E: 200, I: 20000, lim: 360, ...structuredClone(examples.simple) };
+let result = null, flip = false;
+const field = (label, group, i, k, v) => `<label>${label}<input type="number" step="any" data-g="${group}" data-i="${i}" data-k="${k}" value="${esc(v ?? '')}"></label>`;
+function drawInputs() {
+  ['L','E','I','lim'].forEach(k => $(k).value = beam[k] ?? '');
+  $('sups').innerHTML = beam.supports.map((s, i) => `<div class="item grid">${field('Position (m)','supports',i,'x',s.x)}<label>Type<select data-g="supports" data-i="${i}" data-k="type"><option value="pin"${s.type==='pin'?' selected':''}>Pin or roller</option><option value="fixed"${s.type==='fixed'?' selected':''}>Fixed</option></select></label><button class="x" data-del="supports" data-i="${i}">Remove</button></div>`).join('');
+  $('loads').innerHTML = beam.loads.map((l, i) => { const f = (t, k) => field(t,'loads',i,k,l[k]);
+    return `<div class="item"><b>${{point:'Point load',udl:'Distributed load',moment:'Moment'}[l.type]}</b><div class="grid">${l.type==='udl' ? f('Start (m)','a')+f('End (m)','b')+f('w at start (kN/m)','w1')+f('w at end (kN/m)','w2') : f('Position (m)','x')+(l.type==='point'?f('Force (kN)','P'):f('Moment (kN·m)','M'))}<button class="x" data-del="loads" data-i="${i}">Remove</button></div></div>`; }).join('');
+}
+const dirty = () => { store('beam', beam); $('bOut').innerHTML = ''; $('bErr').textContent = ''; };
+$('p-beam').addEventListener('input', e => { const t = e.target; if (t.id === 'ex') return;
+  if (t.dataset.g) beam[t.dataset.g][t.dataset.i][t.dataset.k] = t.dataset.k === 'type' ? t.value : num(t.value); else if (['L','E','I','lim'].includes(t.id)) beam[t.id] = num(t.value); else return; dirty(); });
+$('p-beam').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.del) beam[t.dataset.del].splice(+t.dataset.i, 1);
+  else if (t.dataset.add) { const m = (beam.L || 0) / 2; beam.loads.push(t.dataset.add === 'udl' ? U(0, beam.L, 10) : t.dataset.add === 'point' ? P(m, 10) : { type: 'moment', x: m, M: 10 }); }
+  else if (t.id === 'addS') beam.supports.push(S(beam.L, 'pin')); else return; drawInputs(); dirty(); });
+$('ex').onchange = e => { if (!e.target.value) return; Object.assign(beam, structuredClone(examples[e.target.value])); e.target.value = ''; drawInputs(); dirty(); };
+const X = (x, L) => 40 + x / L * 320;
+function sketch(r) {
+  let s = `<line x1="40" y1="60" x2="360" y2="60" stroke="#0d2c4a" stroke-width="5"/>`;
+  for (const p of r.supports) { const x = X(p.x, r.L);
+    s += p.type === 'fixed' ? `<rect x="${x-5}" y="40" width="10" height="40" fill="#55697d"/>` : `<path d="M${x} 63l-9 16h18z" fill="#55697d"/>`;
+    s += `<text x="${x}" y="94" text-anchor="middle">${p.x} m</text>`; }
+  for (const l of r.loads) {
+    if (l.type === 'udl') { const a = X(l.a, r.L), b = X(l.b, r.L), top = Math.max(Math.abs(l.w1), Math.abs(l.w2)) || 1, h1 = 40 - 18*Math.abs(l.w1)/top, h2 = 40 - 18*Math.abs(l.w2)/top;
+      s += `<path d="M${a} 57V${h1}L${b} ${h2}V57z" fill="#0f6fb833" stroke="#0f6fb8"/><text x="${(a+b)/2}" y="36" text-anchor="middle">${l.w1 === l.w2 ? l.w1 : l.w1+' to '+l.w2} kN/m</text>`; }
+    else { const x = X(l.x, r.L);
+      if (l.type === 'point') s += `<path d="${l.P >= 0 ? `M${x} 14V56m-5 -9l5 9l5 -9` : `M${x} 56V14m-5 9l5 -9l5 9`}" stroke="#b83227" stroke-width="2" fill="none"/><text x="${x}" y="11" text-anchor="middle">${Math.abs(l.P)} kN</text>`;
+      else s += `<circle cx="${x}" cy="60" r="13" fill="none" stroke="#c2571a" stroke-width="2" stroke-dasharray="60 22"/><text x="${x}" y="22" text-anchor="middle">${l.M} kN·m ${l.M >= 0 ? '↻' : '↺'}</text>`; }
+  }
+  return `<svg viewBox="0 0 400 100" role="img" aria-label="Beam with supports and loads">${s}</svg>`;
+}
+function plot(r, k, title, unit, color, invert) {
+  const max = r[k].max, min = r[k].min, m = Math.max(Math.abs(max[k]), Math.abs(min[k])) || 1;
+  const Y = v => 90 - (invert ? -v : v) / m * 62;
+  const path = r.pts.map((p, i) => (i ? 'L' : 'M') + X(p.x, r.L).toFixed(2) + ' ' + Y(p[k]).toFixed(2)).join('');
+  const tag = p => { if (Math.abs(p[k]) < 1e-6) return ''; const x = X(p.x, r.L), up = Y(p[k]) <= 90;
+    return `<circle cx="${x}" cy="${Y(p[k])}" r="3" fill="var(--${color})"/><text x="${Math.min(350, Math.max(50, x))}" y="${Y(p[k]) + (up ? -6 : 14)}" text-anchor="middle">${fmt(p[k], k==='d'?3:2)}</text>`; };
+  return `<div class="card"><h2>${title} (${unit})</h2><svg viewBox="0 0 400 180" data-plot="1" role="img" aria-label="${title}">
+  <path d="M40 90L${path.slice(1)}L360 90Z" fill="var(--${color})" fill-opacity=".15"/><path d="${path}" fill="none" stroke="var(--${color})" stroke-width="2"/>
+  <line x1="40" y1="90" x2="360" y2="90" stroke="#12263a"/><line class="cur" x1="0" y1="12" x2="0" y2="168" stroke="#12263a" stroke-dasharray="3" visibility="hidden"/>
+  <text x="40" y="176">0</text><text x="360" y="176" text-anchor="end">${r.L} m</text>${tag(max)}${tag(min)}</svg>
+  <table><tr><td>Maximum</td><td>${fmt(max[k],3)} ${unit} at x = ${fmt(max.x,3)} m</td></tr><tr><td>Minimum</td><td>${fmt(min[k],3)} ${unit} at x = ${fmt(min.x,3)} m</td></tr></table></div>`;
+}
+function showBeam() {
+  const r = result, dmax = Math.max(Math.abs(r.d.max.d), Math.abs(r.d.min.d)), allow = r.L * 1000 / beam.lim;
+  const rows = r.reactions.map(q => `<tr><td>Support at ${q.x} m</td><td>${fmt(q.R,3)} kN ${q.R >= 0 ? 'up' : 'down'}${q.type === 'fixed' ? `<br>${fmt(Math.abs(q.M),3)} kN·m ${q.M >= 0 ? 'anticlockwise' : 'clockwise'}` : ''}</td></tr>`).join('');
+  $('bOut').innerHTML = `<div class="card"><h2>Loading</h2>${sketch(r)}</div><div class="card"><h2>Reactions</h2><table>${rows}</table></div>
+  <div id="read" class="card">Touch a diagram to read values at any point.</div>${plot(r,'V','Shear force','kN','v')}${plot(r,'M','Bending moment','kN·m','m',flip)}
+  <div class="row" style="margin:0 0 12px"><button id="flip">${flip ? 'Draw sagging moment upward' : 'Draw moment on tension side'}</button></div>${plot(r,'d','Deflection','mm','d')}
+  ${beam.lim > 0 ? `<div class="card"><b class="${dmax <= allow ? 'ok' : 'no'}">${dmax <= allow ? 'PASS' : 'CHECK'}</b> Largest deflection ${fmt(dmax,3)} mm, limit L/${beam.lim} = ${fmt(allow,2)} mm.<p class="small">The limit uses the total beam length. For continuous or cantilever beams, check each span yourself.</p></div>` : ''}
+  <div class="row"><button id="bShare">Share results</button></div>`;
+  $('flip').onclick = () => { flip = !flip; showBeam(); };
+  $('bShare').onclick = e => share(['Munib beam results', `L=${r.L} m, E=${beam.E} GPa, I=${beam.I} cm4`, ...r.reactions.map(q => `R at ${q.x} m = ${fmt(q.R,3)} kN, M = ${fmt(q.M,3)} kN·m (anticlockwise +)`), ...[['V','Shear kN'],['M','Moment kN·m'],['d','Deflection mm']].map(([k,n]) => `${n}: max ${fmt(r[k].max[k],3)}, min ${fmt(r[k].min[k],3)}`)].join('\n'), e.target);
+}
+function pick(e) {
+  const svg = e.target.closest('svg[data-plot]'); if (!svg || !result) return;
+  const b = svg.getBoundingClientRect(), vx = Math.max(40, Math.min(360, (e.clientX - b.left) / b.width * 400)), x = (vx - 40) / 320 * result.L;
+  const p = result.pts.reduce((a, q) => Math.abs(q.x - x) < Math.abs(a.x - x) ? q : a);
+  document.querySelectorAll('.cur').forEach(c => { c.setAttribute('x1', X(p.x, result.L)); c.setAttribute('x2', X(p.x, result.L)); c.setAttribute('visibility', 'visible'); });
+  $('read').textContent = `x = ${fmt(p.x,3)} m   V = ${fmt(p.V)} kN   M = ${fmt(p.M)} kN·m   δ = ${fmt(p.d,3)} mm`;
+}
+$('bOut').addEventListener('pointerdown', pick); $('bOut').addEventListener('pointermove', pick);
+$('solve').onclick = () => { $('bErr').textContent = ''; $('bOut').innerHTML = '';
+  try { const all = [...beam.supports.map(s => s.x), ...beam.loads.flatMap(l => l.type === 'udl' ? [l.a,l.b,l.w1,l.w2] : [l.x, l.type === 'point' ? l.P : l.M])];
+    if (!all.every(Number.isFinite)) throw Error('Fill in every support and load value.');
+    result = solveBeam(beam); showBeam(); $('bOut').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('bErr').textContent = e.message; } };
+
+/* ----- Bridge page ----- */
+const groups = [
+ ['1. River section at the bridge', [['B','Bed width (m)',90],['z','Side slope (H per 1 V)',1.5],['bedLevel','Lowest bed level (m)',100],['hfl','Highest flood level, HFL (m)',103],['n','Manning n',0.03],['S','Bed slope (m/m)',0.001]]],
+ ['2. Flood discharge', [['method','Design discharge from','max',[['max','Largest of all methods'],['manning','Manning'],['dickens','Dickens'],['ryves','Ryves'],['rational','Rational'],['user','My own value']]],['CA','Catchment area (km²)',150],['CD','Dickens C',11],['CR','Ryves C',6.8],['Cr','Runoff coefficient',0.4],['i','Rain intensity (mm/h)',20],['Qu','My own discharge (m³/s)',0]]],
+ ['3. Bridge arrangement', [['span','Clear span (m)',15],['N','Number of spans',8],['pw','Pier width (m)',1.2],['pl','Pier length along flow (m)',8],['shape','Pier nose','round',[['round','Round'],['square','Square'],['sharp','Sharp']]],['skew','Flow angle to pier (°)',0],['deck','Deck depth, soffit to top (m)',1.5]]],
+ ['4. Scour and limits', [['dm','Mean bed particle size (mm)',0.5],['C','Lacey width C',4.8],['abut','Abutment condition','retained',[['retained','Approach retained'],['all','Scour all around']]],['Vp','Permissible velocity (m/s)',3],['affluxMax','Allowed afflux (m)',0.3]]]
+];
+const fields = groups.flatMap(g => g[1]), defaults = Object.fromEntries(fields.map(f => [f[0], f[2]]));
+let br = { ...defaults, ...load('bridge', {}) };
+function drawBridge() {
+  $('bf').innerHTML = groups.map(([t, fs]) => `<div class="card"><h2>${t}</h2><div class="grid">${fs.map(([k, l, , opts]) => `<label>${l}${opts ? `<select name="${k}">${opts.map(([v, n]) => `<option value="${v}"${br[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select>` : `<input name="${k}" type="number" step="any" value="${esc(br[k] ?? '')}">`}</label>`).join('')}</div></div>`).join('');
+}
+$('bf').onsubmit = e => e.preventDefault();
+$('bf').addEventListener('input', e => { br[e.target.name] = e.target.value; store('bridge', br); $('hOut').innerHTML = ''; $('hErr').textContent = ''; });
+function params() {
+  return Object.fromEntries(fields.map(([k, label, , opts]) => { if (opts) return [k, br[k]]; const v = num(br[k]); if (!Number.isFinite(v)) throw Error('Fill in: ' + label); return [k, v]; }));
+}
+function elevation(p, r) {
+  const lo = Math.min(r.pierFound, r.abutFound) - 1, hi = Math.max(r.deckLevel, r.approach) + 1, Y = v => 20 + (hi - v) / (hi - lo) * 210;
+  const sx = 300 / r.overall, x0 = 20; let s = `<rect x="${x0}" y="${Y(p.hfl)}" width="300" height="${Y(p.bedLevel)-Y(p.hfl)}" fill="#7cc0ee66"/>`;
+  s += `<line x1="${x0}" x2="320" y1="${Y(p.bedLevel)}" y2="${Y(p.bedLevel)}" stroke="#8a6a3b" stroke-width="3"/>`;
+  s += `<rect x="${x0}" y="${Y(r.deckLevel)}" width="300" height="${Math.max(3, Y(r.soffit)-Y(r.deckLevel))}" fill="#0d2c4a"/>`;
+  for (let i = 0; i <= p.N; i++) { const end = i === 0 || i === p.N, x = end ? (i ? 320 : x0) : x0 + (i*p.span + (i-.5)*p.pw)*sx, w = Math.max(3, p.pw*sx), f = end ? r.abutFound : r.pierFound;
+    if (p.N <= 25 || end) s += `<rect x="${x-w/2}" y="${Y(r.soffit)}" width="${w}" height="${Y(f)-Y(r.soffit)}" fill="#8795a3"/><rect x="${x-w}" y="${Y(f)}" width="${2*w}" height="5" fill="#55697d"/>`; }
+  s += `<line x1="${x0}" x2="320" y1="${Y(r.pierScour)}" y2="${Y(r.pierScour)}" stroke="#b83227" stroke-dasharray="5 3"/>`;
+  const marks = [['Deck',r.deckLevel],['Soffit',r.soffit],['HFL',p.hfl],['Bed',p.bedLevel],['Scour',r.pierScour],['Found.',r.pierFound]]; let last = 0;
+  for (const [n, v] of marks) { const y = Math.max(Y(v) + 4, last + 12); last = y; s += `<text x="327" y="${y}">${n} ${fmt(v)}</text>`; }
+  return `<svg viewBox="0 0 405 250" role="img" aria-label="Bridge elevation with levels">${s}</svg><p class="small">Schematic, not to scale horizontally against vertically. Levels in metres.</p>`;
+}
+$('design').onclick = () => { $('hErr').textContent = ''; $('hOut').innerHTML = '';
+ try { const p = params(), r = designBridge(p);
+  const m = (v, d = 2) => fmt(v, d) + ' m', q = v => v > 0 ? fmt(v) + ' m³/s' : 'not entered';
+  const tables = [
+   ['Discharge', [['Manning at HFL', q(r.methods.manning)],['Dickens', q(r.methods.dickens)],['Ryves', q(r.methods.ryves)],['Rational', q(r.methods.rational)],['Own value', q(r.methods.user)],['Design discharge Q', q(r.Q)]]],
+   ['Flow and waterway', [['Flow depth', m(r.y)],['Natural flow area', fmt(r.sec.A)+' m²'],['Approach velocity', fmt(r.V)+' m/s'],['Froude number', fmt(r.froude)],['Lacey regime width', m(r.W)],['Effective linear waterway', m(r.Lw)],['Length between abutment faces', m(r.overall)],['Velocity at bridge', fmt(r.Vb)+' m/s'],['Afflux', m(r.afflux,3)]]],
+   ['Design levels', [['Flood level with afflux', m(r.afl,3)],['Vertical clearance', m(r.clearance)],['Minimum soffit level', m(r.soffit,3)],['Minimum bearing level', m(r.bearing,3)],['Minimum deck top level', m(r.deckLevel,3)],['Minimum approach formation level', m(r.approach,3)]]],
+   ['Scour and foundations', [['Discharge increase', fmt(r.inc,1)+' %'],['Foundation design discharge', q(r.Qf)],['Discharge per metre Db', fmt(r.Db)+' m³/s/m'],['Silt factor Ksf', fmt(r.Ksf,3)],['Mean scour depth below HFL', m(r.dsm)],['Pier maximum scour level', m(r.pierScour)],['Abutment maximum scour level', m(r.abutScour)],['Pier open foundation, at or below', m(r.pierFound)],['Abutment open foundation, at or below', m(r.abutFound)],['HEC-18 local pier scour depth (comparison)', m(r.ys)]]],
+   ['Pier force and protection', [['Peak water pressure at surface', fmt(r.pressure)+' kN/m²'],['Water current force per pier (flow aligned)', fmt(r.force,1)+' kN'],['Acts above bed at', m(r.y*2/3)],['Median stone size at piers', fmt(r.riprap*1000,0)+' mm'],['Median stone size at banks', fmt(r.bankRock*1000,0)+' mm']]]
+  ];
+  const pass = r.checks.every(c => c[0]);
+  $('hOut').innerHTML = `<div class="card"><h2 class="${pass?'ok':'no'}">${pass ? 'All listed checks pass' : 'Some items need checking'}</h2><table>${r.checks.map(([ok, t]) => `<tr><td><b class="${ok?'ok':'no'}">${ok?'PASS':'CHECK'}</b></td><td style="text-align:left">${esc(t)}</td></tr>`).join('')}</table></div>
+   <div class="card"><h2>Bridge elevation</h2>${elevation(p, r)}</div>` + tables.map(([t, rows]) => `<div class="card"><h2>${t}</h2><table>${rows.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table></div>`).join('') +
+   `<div class="card"><p class="small">Preliminary design. Rock foundations, seismic cases, bearing capacity and structural design are not covered. A qualified engineer must verify before construction.</p><button id="hShare">Share report</button></div>`;
+  $('hShare').onclick = e => share(['Munib bridge hydraulic report (preliminary, needs engineer verification)', '', 'INPUTS', ...fields.map(f => `${f[1]}: ${p[f[0]]}`), '', 'CHECKS', ...r.checks.map(c => (c[0]?'PASS ':'CHECK ')+c[1]), ...tables.flatMap(([t, rows]) => ['', t.toUpperCase(), ...rows.map(x => x.join(': '))])].join('\n'), e.target);
+  $('hOut').scrollIntoView({ behavior: 'smooth' });
+ } catch (e) { $('hErr').textContent = e.message; } };
+$('suggest').onclick = () => { $('hErr').textContent = ''; $('hOut').innerHTML = '';
+  try { const p = params(), r = designBridge(p); br.N = Math.ceil(r.W / p.span); store('bridge', br); drawBridge(); $('design').click(); } catch (e) { $('hErr').textContent = e.message; } };
+$('reset').onclick = () => { br = { ...defaults }; store('bridge', br); drawBridge(); $('hOut').innerHTML = ''; $('hErr').textContent = ''; };
+
+/* ----- Estimation page ----- */
+const mix = [['c','Cement part',1],['s','Sand part',2],['a','Aggregate part',4]], size = [['len','Length (m)'],['wid','Width (m)'],['thk','Depth or thickness (m)']];
+const eForms = { concrete: [...size, ...mix], steel: [['dia','Bar diameter (mm)'],['len','Length of one bar (m)']], excavation: size,
+  brick: [['len','Wall length (m)'],['wid','Wall height (m)'],['thk','Wall thickness (m)'],['c','Cement part',1],['s','Sand part',6]],
+  plaster: [['len','Length (m)'],['wid','Height (m)'],['thk','Thickness (mm)',12],['c','Cement part',1],['s','Sand part',4]], other: [['len','Quantity']] };
+let boq = load('boq', []);
+function drawE() { $('eFields').innerHTML = [...eForms[$('eType').value], ['nos','Number of items',1], ['rate','Rate per unit (cost)',0]].map(([k,l,d]) => `<label>${l}<input type="number" step="any" min="0" data-e="${k}" value="${d ?? ''}"></label>`).join(''); }
+function totals() { const sub = boq.reduce((s, i) => s + i.qty * i.rate, 0), c = Math.max(0, num($('cont').value) || 0); return { sub, c, all: sub * (1 + c/100) }; }
+function drawBoq() {
+  $('boq').innerHTML = boq.length ? boq.map((i, n) => `<div class="item"><b>${esc(i.name)}</b><br>${fmt(i.qty,3)} ${esc(i.unit)} × ${fmt(i.rate)} = ${fmt(i.qty*i.rate)}<p class="small">${i.notes.map(esc).join('<br>')}</p><button class="x" data-n="${n}">Remove</button></div>`).join('') : '<p class="small">No items yet. Enter sizes above and add your first item.</p>';
+  const t = totals(); $('total').textContent = `Subtotal ${fmt(t.sub)}. Total with ${t.c}% contingency: ${fmt(t.all)} ${$('cur').value}`;
+}
+$('eType').onchange = drawE;
+$('eAdd').onclick = () => { $('eErr').textContent = '';
+  try { const v = {}; document.querySelectorAll('[data-e]').forEach(i => v[i.dataset.e] = num(i.value));
+    if (!(v.nos > 0) || !(v.rate >= 0)) throw Error('Number of items must be above zero and rate cannot be negative.');
+    const type = $('eType').value, r = estimate(type, v);
+    boq.push({ name: $('eName').value.trim() || $('eType').selectedOptions[0].text, rate: v.rate, ...r }); store('boq', boq); drawBoq();
+  } catch (e) { $('eErr').textContent = e.message; } };
+$('boq').onclick = e => { if (e.target.dataset.n) { boq.splice(+e.target.dataset.n, 1); store('boq', boq); drawBoq(); } };
+$('cont').oninput = $('cur').oninput = drawBoq;
+$('eShare').onclick = e => { const t = totals(); share(['Munib estimate', ...boq.map((i, n) => `${n+1}. ${i.name}: ${fmt(i.qty,3)} ${i.unit} x ${fmt(i.rate)} = ${fmt(i.qty*i.rate)}\n   ${i.notes.join('; ')}`), `Total with ${t.c}% contingency: ${fmt(t.all)} ${$('cur').value}`].join('\n'), e.target); };
+drawInputs(); drawBridge(); drawE(); drawBoq(); route();
+</script></body></html>
